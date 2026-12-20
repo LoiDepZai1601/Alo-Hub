@@ -1,0 +1,71 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+-- Cấu hình
+local ENEMIES_FOLDER = workspace:WaitForChild("Enemies") -- Tên thư mục chứa quái trong game bạn
+local ATTACK_RANGE = 8 -- Khoảng cách đánh
+local DAMAGE = 25 -- Sát thương mỗi đòn
+local ATTACK_COOLDOWN = 0.5 -- Tốc độ đánh (giây)
+
+-- Hàm tìm quái gần nhất còn sống
+local function getNearestEnemy(character)
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if not rootPart then return nil end
+
+	local nearestEnemy = nil
+	local shortestDistance = math.huge
+
+	for _, enemy in pairs(ENEMIES_FOLDER:GetChildren()) do
+		local enemyHumanoid = enemy:FindFirstChild("Humanoid")
+		local enemyRoot = enemy:FindFirstChild("HumanoidRootPart")
+		
+		if enemyHumanoid and enemyRoot and enemyHumanoid.Health > 0 then
+			local distance = (rootPart.Position - enemyRoot.Position).Magnitude
+			if distance < shortestDistance then
+				shortestDistance = distance
+				nearestEnemy = enemy
+			end
+		end
+	end
+
+	return nearestEnemy
+end
+
+-- Hàm bật Auto-Farm cho một người chơi (Admin)
+local function startAutoFarm(player)
+	local character = player.Character or player.CharacterAdded:Wait()
+	local rootPart = character:WaitForChild("HumanoidRootPart")
+	local humanoid = character:WaitForChild("Humanoid")
+
+	task.spawn(function()
+		while humanoid.Health > 0 do
+			local target = getNearestEnemy(character)
+			
+			if target then
+				local targetRoot = target:FindFirstChild("HumanoidRootPart")
+				local targetHumanoid = target:FindFirstChild("Humanoid")
+
+				if targetRoot and targetHumanoid then
+					-- Dịch chuyển tới sau lưng quái một chút để đánh
+					rootPart.CFrame = targetRoot.CFrame * CFrame.new(0, 0, ATTACK_RANGE - 2)
+					
+					-- Gây sát thương trực tiếp (nếu là server script của game bạn)
+					targetHumanoid:TakeDamage(DAMAGE)
+				end
+			end
+
+			task.wait(ATTACK_COOLDOWN)
+		end
+	end)
+end
+
+-- Kích hoạt khi người chơi (hoặc Admin) gõ lệnh "/autofarm" trong khung chat
+Players.PlayerAdded:Connect(function(player)
+	player.Chatted:Connect(function(message)
+		if message:lower() == "/autofarm" then
+			-- Bạn có thể thêm điều kiện check UserId của Admin ở đây:
+			-- if player.UserId == ID_CUA_BAN then ...
+			startAutoFarm(player)
+		end
+	end)
+end)
